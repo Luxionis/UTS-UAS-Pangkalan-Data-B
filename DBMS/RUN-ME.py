@@ -51,13 +51,25 @@ TABLES_TRUNCATE_ORDER = [
     'dark_stores'
 ]
 
-# Konfigurasi Skala Target Data
+# ==============================================================================
+# PARAMETER KONTROL DATA (DETERMINISTIC & REPRODUCIBLE)
+# ==============================================================================
+# RANDOM_SEED menjamin seluruh data yang dihasilkan 100% IDENTIK & KONSISTEN
+# di setiap laptop anggota tim, seberapa sering pun di-truncate dan di-run ulang!
+RANDOM_SEED = 2026
+
+# Skala Target Data (Total Akumulasi > 1.6 - 2.0+ Juta Baris Data)
 START_DATE = date(2020, 1, 1)
 END_DATE = date(2025, 12, 31)
-NUM_CUSTOMERS = 25000
-NUM_COURIERS = 600
-TARGET_ORDERS = 250000
-CHUNK_SIZE = 5000  # Ukuran batch insert per transaksi
+NUM_CUSTOMERS = 25000            # Jumlah pelanggan unik
+NUM_COURIERS = 600               # Jumlah kurir operasional
+TARGET_ORDERS = 250000           # Jumlah transaksi pesanan (menghasilkan ~1.1M order_items)
+TARGET_SPOILAGE = 8000           # Jumlah catatan log limbah/kerugian
+CHUNK_SIZE = 5000                # Ukuran batch insert per transaksi DB
+
+# Parameter Rasio Bisnis (Bahan Analisa Performa DWH)
+SLA_BREACH_RATE = 0.07           # 7% pesanan mengalami keterlambatan SLA delivery (>30 menit)
+COLD_CHAIN_BREACH_RATE = 0.06    # 6% pesanan dingin mengalami anomali sensor suhu naik
 
 # ==============================================================================
 # 2. VALIDATOR CHECKUP & MENU INTERAKTIF
@@ -643,15 +655,15 @@ def seed_orders_and_fulfillment(conn, num_orders, num_customers, num_stores, num
                 t_picked = t_packed + timedelta(minutes=random.randint(2, 5))
                 # Jarak dan durasi pengiriman
                 travel_mins = int(dist_km * 2.5) + random.randint(3, 10)
-                # Dibuat ada 7% delay SLA breach (> 30 menit)
-                if random.random() < 0.07:
+                # Dibuat ada delay SLA breach (> 30 menit) sesuai parameter
+                if random.random() < SLA_BREACH_RATE:
                     travel_mins += random.randint(15, 35)
                 t_delivered = t_picked + timedelta(minutes=travel_mins)
                 
                 # Cold chain sensor suhu tas kurir
                 if has_cold_item:
-                    # 94% cold chain terjaga (3.0 - 5.5 C), 6% cold chain breach (11.0 - 18.0 C)
-                    if random.random() < 0.06:
+                    # Cold chain breach sesuai parameter
+                    if random.random() < COLD_CHAIN_BREACH_RATE:
                         bag_temp = round(random.uniform(11.0, 18.0), 1)
                         notes = "Peringatan sensor: Suhu tas melewati batas suhu dingin."
                     else:
@@ -756,6 +768,7 @@ def main():
     print("\n" + "=" * 70)
     print("      GRABMART NOW - MASSIVE DATA GENERATOR & INJECTOR (OLTP)")
     print("      Rentang Waktu: 01/01/2020 s/d 31/12/2025 (6 Tahun Penuh)")
+    print(f"      Konfigurasi  : RANDOM_SEED = {RANDOM_SEED} (Konsisten untuk Semua Tim)")
     print("=" * 70)
     
     conn = get_db_connection()
@@ -767,8 +780,12 @@ def main():
             
         print("\n" + "=" * 70)
         print(">> MEMULAI PROSES GENERATE & INJEKSI DATA MASIF...")
+        print(f">> Menerapkan Seed Deterministik (SEED = {RANDOM_SEED})...")
         print("=" * 70)
         start_time = time.time()
+        
+        # Kunci seed acak agar hasil 100% identik di setiap komputer
+        random.seed(RANDOM_SEED)
         
         # Nonaktifkan check constraints sementara untuk performa bulk maksimum
         with conn.cursor() as cur:
@@ -786,7 +803,7 @@ def main():
         total_items = seed_orders_and_fulfillment(
             conn, TARGET_ORDERS, NUM_CUSTOMERS, num_stores, NUM_COURIERS, num_products, total_batches
         )
-        seed_spoilage_logs(conn, 8000, total_batches, num_stores, num_products)
+        seed_spoilage_logs(conn, TARGET_SPOILAGE, total_batches, num_stores, num_products)
         
         # Aktifkan kembali check constraints
         with conn.cursor() as cur:
