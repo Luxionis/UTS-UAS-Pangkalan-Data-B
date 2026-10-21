@@ -469,8 +469,8 @@ def etl_fact_order_fulfillment(conn, batch_size=ORDERS_BATCH_CHUNK_SIZE):
         `created_at`
     )
     SELECT 
-        CAST(DATE_FORMAT(o.`created_at`, '%Y%m%d') AS UNSIGNED) AS `date_key`,
-        CAST(DATE_FORMAT(o.`created_at`, '%H%i') AS UNSIGNED) AS `time_key`,
+        CAST(DATE_FORMAT(o.`created_at`, '%%Y%%m%%d') AS UNSIGNED) AS `date_key`,
+        CAST(DATE_FORMAT(o.`created_at`, '%%H%%i') AS UNSIGNED) AS `time_key`,
         ds.`store_key`,
         dc.`customer_key`,
         dcr.`courier_key`,

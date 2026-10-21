@@ -84,7 +84,9 @@ UTS&UAS/
 │   ├── dwh/
 │   │   ├── _localhost-2026_10_14_13_11_17-dump.sql   # DDL & Schema Database DWH (grabmart_now_dwh)
 │   │   └── DWH-RUN-ME.py                             # Pipeline ETL Engine (OLTP -> Star Schema DWH)
-│   ├── ETL-RUN-ME.py                                 # Shortcut Runner Pipeline ETL Engine
+│   ├── analytics/
+│   │   ├── olap_queries.sql                          # 7 Kueri Analitis OLAP Tingkat Lanjut (SQL)
+│   │   └── ANALISIS_OLAP.md                          # Laporan & Hasil Analisis Bisnis Lengkap
 │   ├── pdm_grabmart_now.drawio                       # Diagram PDM Draw.io (OLTP & DWH Multi-page)
 │   └── pdm_grabmart_now_dwh.drawio                   # Diagram PDM Draw.io (Khusus DWH Galaxy Schema)
 ├── .gitignore
@@ -357,7 +359,27 @@ COLD_CHAIN_BREACH_RATE = 0.06    # Rasio anomali suhu tas kurir
 
 ---
 
-## 🚀 7. Panduan Menjalankan Proyek (Quickstart)
+## 📈 7. Kueri Analitis OLAP (Business Intelligence Dashboard)
+
+Setelah database `grabmart_now_dwh` terisi data analitis via pipeline ETL, sistem menyediakan **7 kueri analitis tingkat lanjut** untuk menjawab pertanyaan manajerial eksekutif.
+
+> 📖 **Dokumentasi Lengkap & Hasil Analisis Nyata**:  
+> Silakan baca laporan lengkap di: [`DBMS/analytics/ANALISIS_OLAP.md`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/analytics/ANALISIS_OLAP.md)  
+> Berkas kueri SQL siap eksekusi: [`DBMS/analytics/olap_queries.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/analytics/olap_queries.sql)
+
+| No | Kueri Analitis | Teknik SQL Tingkat Lanjut | Pertanyaan Bisnis Manajerial |
+|:---:|:---|:---|:---|
+| **1** | **Tren Finansial & YoY Growth** | `CTE`, `LAG() OVER()`, `SUM()` | Mengukur tren omzet, COGS, laba kotor, dan pertumbuhan tahunan 2020–2025. |
+| **2** | **Audit SLA Keterlambatan (≤ 30 Menit)** | `DENSE_RANK()`, Conditional Aggregation | Mengetahui toko mikro terburuk dan mendeteksi bottleneck di gudang (*picking*) vs jalan (*courier*). |
+| **3** | **Audit Rantai Dingin (*Cold Chain*)** | Telemetry Filtering, Group Aggregations | Mengukur tingkat kebocoran suhu es krim/daging berdasarkan jenis tas kurir dan armada. |
+| **4** | **Analisis Limbah Makanan & FEFO** | Multi-Dim Join, Preventable Loss Ratio | Menghitung kerugian rupiah akibat kedaluwarsa vs kelalaian operasional gudang. |
+| **5** | **Segmentasi Pelanggan RFM** | `NTILE(4) OVER()`, Scoring Partisi | Mengelompokkan pelanggan ke kuadran *Champions*, *Loyal*, *At Risk*, dan *Hibernating*. |
+| **6** | **Peringkat Kinerja Kurir (*Leaderboard*)** | `DENSE_RANK() OVER (PARTITION BY store)` | Meranking kurir terbaik dengan tingkat ketepatan waktu (*on-time rate*) tertinggi per hub. |
+| **7** | **Pola Jam Sibuk (*Hourly Rush Heatmap*)** | Time-bucket Grouping, Average Basket Size | Mengetahui jam puncak (*peak hour*) belanja untuk manajemen jadwal shift kerja gudang. |
+
+---
+
+## 🚀 8. Panduan Menjalankan Proyek (Quickstart)
 
 ### 1. Prasyarat Lingkungan
 - MySQL Server 8.0+ / MariaDB aktif pada port `3306` (User: `root`, Password default: `""`).
@@ -388,11 +410,12 @@ python DB-RUN-ME.py
 ### 4. Eksekusi Pipeline ETL Engine (OLTP ➔ DWH)
 Setelah database `grabmart_now` terisi data transaksi masif, jalankan pipeline ETL untuk mentransformasikan data ke Star Schema DWH `grabmart_now_dwh`:
 ```powershell
-# Jalankan dari root repositori:
+# Jalankan langsung dari root repositori:
 python DBMS/dwh/DWH-RUN-ME.py
 
-# Atau via shortcut di folder DBMS:
-python DBMS/ETL-RUN-ME.py
+# Atau jika berada di dalam folder DBMS/dwh:
+cd DBMS/dwh
+python DWH-RUN-ME.py
 ```
 
 > [!NOTE]
@@ -407,7 +430,7 @@ python DBMS/ETL-RUN-ME.py
 
 ---
 
-## 👥 8. Aturan Repositori & Workflow Tim
+## 👥 9. Aturan Repositori & Workflow Tim
 
 > [!IMPORTANT]
 > - **Branch `main` Readme-Only**: Branch `main` dikunci khusus dokumentasi portal utama repo. **Dilarang keras melakukan commit atau push kode tugas ke `main`**.
