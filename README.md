@@ -79,10 +79,14 @@ flowchart LR
 UTS&UAS/
 ├── DBMS/
 │   ├── oltp/
-│   │   └── _localhost-2026_10_14_13_05_45-dump.sql   # DDL & Schema Database OLTP (grabmart_now)
+│   │   ├── _localhost-2026_10_14_13_05_45-dump.sql   # DDL & Schema Database OLTP (grabmart_now)
+│   │   └── DB-RUN-ME.py                              # Generator Data Masif OLTP (1.68M+ baris)
 │   ├── dwh/
-│   │   └── _localhost-2026_10_14_13_11_17-dump.sql   # DDL & Schema Database DWH (grabmart_now_dwh)
-│   └── RUN-ME.py                                     # Generator Data Masif (1.68M+ baris) & CLI Validator
+│   │   ├── _localhost-2026_10_14_13_11_17-dump.sql   # DDL & Schema Database DWH (grabmart_now_dwh)
+│   │   └── DWH-RUN-ME.py                             # Pipeline ETL Engine (OLTP -> Star Schema DWH)
+│   ├── ETL-RUN-ME.py                                 # Shortcut Runner Pipeline ETL Engine
+│   ├── pdm_grabmart_now.drawio                       # Diagram PDM Draw.io (OLTP & DWH Multi-page)
+│   └── pdm_grabmart_now_dwh.drawio                   # Diagram PDM Draw.io (Khusus DWH Galaxy Schema)
 ├── .gitignore
 └── README.md                                         # Dokumentasi Resmi Proyek UAS
 ```
@@ -370,25 +374,36 @@ Impor struktur skema DDL dari folder `DBMS`:
 1. Berkas [`DBMS/oltp/_localhost-2026_10_14_13_05_45-dump.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/oltp/_localhost-2026_10_14_13_05_45-dump.sql) ➔ Impor ke database **`grabmart_now`**.
 2. Berkas [`DBMS/dwh/_localhost-2026_10_14_13_11_17-dump.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/dwh/_localhost-2026_10_14_13_11_17-dump.sql) ➔ Impor ke database **`grabmart_now_dwh`**.
 
-### 3. Eksekusi Generator Data Masif
+### 3. Eksekusi Generator Data Masif (OLTP)
 Pastikan terminal berada di direktori proyek dengan virtual environment aktif:
 ```powershell
-# Jalankan langsung dari root repositori:
-python DBMS/RUN-ME.py
+# Jalankan generator data OLTP:
+python DBMS/oltp/DB-RUN-ME.py
 
-# Atau masuk ke dalam folder DBMS:
-cd DBMS
-python RUN-ME.py
+# Atau jika berada di dalam folder DBMS/oltp:
+cd DBMS/oltp
+python DB-RUN-ME.py
+```
+
+### 4. Eksekusi Pipeline ETL Engine (OLTP ➔ DWH)
+Setelah database `grabmart_now` terisi data transaksi masif, jalankan pipeline ETL untuk mentransformasikan data ke Star Schema DWH `grabmart_now_dwh`:
+```powershell
+# Jalankan dari root repositori:
+python DBMS/dwh/DWH-RUN-ME.py
+
+# Atau via shortcut di folder DBMS:
+python DBMS/ETL-RUN-ME.py
 ```
 
 > [!NOTE]
 > Pada Windows PowerShell, selalu gunakan perintah `python`, **bukan `py -3.13`** (agar terpaut langsung ke lingkungan `.venv` lokal yang memuat library `pymysql` dan `faker`).
 
-### 4. Navigasi Menu Interaktif CLI
-1. Skrip secara otomatis memindai seluruh tabel dan menyajikan tabel status saat ini.
-2. Jika database bersih (0 baris), masukkan input `1` untuk memulai injeksi data masif.
-3. Jika database sudah terisi, Anda dapat memilih opsi `1` untuk Truncate bersih, atau opsi `2` untuk Append data baru.
-4. Tunggu ~1-2 menit hingga proses pengisian data selesai dengan konfirmasi sukses di terminal.
+### 5. Navigasi Menu Interaktif CLI & Audit Rekonsiliasi
+1. Skrip secara otomatis memindai seluruh tabel dan menyajikan tabel status saat ini (`TERISI` / `KOSONG`).
+2. Jika database bersih (0 baris), masukkan input `1` untuk memulai proses data.
+3. Jika database sudah terisi, Anda dapat memilih opsi `1` untuk Truncate bersih, atau opsi `2` untuk Append / Load.
+4. Pipeline ETL mengeksekusi pemuatan bertahap (*chunked batching*) per 25.000 pesanan dengan progress bar dan laporan throughput real-time.
+5. Pada akhir proses ETL, sistem menjalankan **Audit Rekonsiliasi Otomatis** untuk memvalidasi keselarasan total transaksi, unit item, dan nilai omzet antara OLTP dan DWH (dijamin 100% konsisten).
 
 ---
 
