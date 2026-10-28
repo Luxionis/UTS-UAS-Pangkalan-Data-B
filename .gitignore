@@ -4,3 +4,9 @@
 __pycache__/
 *.pyc
 /*.drawio
+
+# Large SQL Data Dumps (>100MB - Distributed via GitHub Releases)
+**/dump/data/*.sql
+**/dump/data/*.sql.gz
+**/dump/data/*.zip
+!**/dump/data/.gitkeep

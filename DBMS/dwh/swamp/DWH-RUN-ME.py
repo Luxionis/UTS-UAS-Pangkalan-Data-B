@@ -551,19 +551,19 @@ def etl_fact_inventory_spoilage(conn):
             shelf_life_days_remaining, batch_holding_days, is_preventable_loss, created_at
         )
         SELECT 
-            CAST(DATE_FORMAT(sl.logged_at, '%%Y%%m%%d') AS UNSIGNED) AS date_key,
+            CAST(DATE_FORMAT(sl.logged_at, '%Y%m%d') AS UNSIGNED) AS date_key,
             ds.store_key,
             dp.product_key,
             sl.spoilage_id,
             ib.batch_code,
             sl.waste_reason,
             sl.waste_quantity,
-            ROUND(sl.total_loss_amount / NULLIF(sl.waste_quantity, 0), 2) AS unit_cost_at_spoilage,
+            ib.unit_cost_at_received AS unit_cost_at_spoilage,
             sl.total_loss_amount,
-            DATEDIFF(ib.expiry_date, sl.logged_at) AS shelf_life_days_remaining,
-            DATEDIFF(sl.logged_at, ib.received_at) AS batch_holding_days,
+            DATEDIFF(ib.expiry_date, DATE(sl.logged_at)) AS shelf_life_days_remaining,
+            DATEDIFF(DATE(sl.logged_at), ib.received_date) AS batch_holding_days,
             CASE 
-                WHEN sl.waste_reason IN ('temperature_abuse', 'damaged_packaging') THEN 1 
+                WHEN sl.waste_reason IN ('temperature_abuse', 'damaged_packaging', 'Damaged in Storage', 'Handling Damage', 'Temperature Abuse') THEN 1 
                 ELSE 0 
             END AS is_preventable_loss,
             sl.logged_at

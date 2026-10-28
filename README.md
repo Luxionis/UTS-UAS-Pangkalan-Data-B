@@ -79,14 +79,24 @@ flowchart LR
 UTS&UAS/
 ├── DBMS/
 │   ├── oltp/
-│   │   ├── _localhost-2026_10_14_13_05_45-dump.sql   # DDL & Schema Database OLTP (grabmart_now)
+│   │   ├── dump/
+│   │   │   ├── table/
+│   │   │   │   └── ddl_grabmart_now.sql              # DDL & Skema 10 Tabel OLTP (grabmart_now)
+│   │   │   └── data/                                 # Berkas Dump Berdata OLTP (data_grabmart_now.sql)
 │   │   └── DB-RUN-ME.py                              # Generator Data Masif OLTP (1.68M+ baris)
 │   ├── dwh/
 │   │   ├── clean/
+│   │   │   ├── dump/
+│   │   │   │   ├── table/
+│   │   │   │   │   └── ddl_grabmart_now_dwh.sql      # DDL & Skema 8 Tabel DWH Clean (Star Schema)
+│   │   │   │   └── data/                             # Berkas Dump Berdata DWH Clean
 │   │   │   └── DWH-RUN-ME.py                         # Pipeline ETL Clean Engine (Strict Filtering -> grabmart_now_dwh)
 │   │   ├── swamp/
+│   │   │   ├── dump/
+│   │   │   │   ├── table/
+│   │   │   │   │   └── ddl_grabmart_now_dwh_swamp.sql# DDL & Skema 8 Tabel DWH Swamp
+│   │   │   │   └── data/                             # Berkas Dump Berdata DWH Swamp
 │   │   │   └── DWH-RUN-ME.py                         # Pipeline ETL Swamp Simulator (Weak Filtering -> grabmart_now_dwh_swamp)
-│   │   └── _localhost-2026_10_14_13_11_17-dump.sql   # DDL & Schema Database DWH
 │   ├── analytics/
 │   │   ├── olap_queries.sql                          # 7 Kueri Analitis OLAP Tingkat Lanjut (SQL)
 │   │   └── ANALISIS_OLAP.md                          # Laporan & Hasil Analisis Bisnis Lengkap
@@ -395,9 +405,9 @@ CREATE DATABASE IF NOT EXISTS grabmart_now;
 CREATE DATABASE IF NOT EXISTS grabmart_now_dwh;
 ```
 
-Impor struktur skema DDL dari folder `DBMS`:
-1. Berkas [`DBMS/oltp/_localhost-2026_10_14_13_05_45-dump.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/oltp/_localhost-2026_10_14_13_05_45-dump.sql) ➔ Impor ke database **`grabmart_now`**.
-2. Berkas [`DBMS/dwh/_localhost-2026_10_14_13_11_17-dump.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/dwh/_localhost-2026_10_14_13_11_17-dump.sql) ➔ Impor ke database **`grabmart_now_dwh`**.
+Impor struktur skema DDL dari sub-folder `table`:
+1. Berkas [`DBMS/oltp/dump/table/ddl_grabmart_now.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/oltp/dump/table/ddl_grabmart_now.sql) ➔ Impor ke database **`grabmart_now`**.
+2. Berkas [`DBMS/dwh/clean/dump/table/ddl_grabmart_now_dwh.sql`](file:///c:/Users/Acer/Documents/Universitas%20Udayana/Semester%203/Pangkalan%20Data/UTS&UAS/DBMS/dwh/clean/dump/table/ddl_grabmart_now_dwh.sql) ➔ Impor ke database **`grabmart_now_dwh`**.
 
 ### 3. Eksekusi Generator Data Masif (OLTP)
 Pastikan terminal berada di direktori proyek dengan virtual environment aktif:
