@@ -82,8 +82,11 @@ UTS&UAS/
 │   │   ├── _localhost-2026_10_14_13_05_45-dump.sql   # DDL & Schema Database OLTP (grabmart_now)
 │   │   └── DB-RUN-ME.py                              # Generator Data Masif OLTP (1.68M+ baris)
 │   ├── dwh/
-│   │   ├── _localhost-2026_10_14_13_11_17-dump.sql   # DDL & Schema Database DWH (grabmart_now_dwh)
-│   │   └── DWH-RUN-ME.py                             # Pipeline ETL Engine (OLTP -> Star Schema DWH)
+│   │   ├── clean/
+│   │   │   └── DWH-RUN-ME.py                         # Pipeline ETL Clean Engine (Strict Filtering -> grabmart_now_dwh)
+│   │   ├── swamp/
+│   │   │   └── DWH-RUN-ME.py                         # Pipeline ETL Swamp Simulator (Weak Filtering -> grabmart_now_dwh_swamp)
+│   │   └── _localhost-2026_10_14_13_11_17-dump.sql   # DDL & Schema Database DWH
 │   ├── analytics/
 │   │   ├── olap_queries.sql                          # 7 Kueri Analitis OLAP Tingkat Lanjut (SQL)
 │   │   └── ANALISIS_OLAP.md                          # Laporan & Hasil Analisis Bisnis Lengkap
@@ -407,15 +410,22 @@ cd DBMS/oltp
 python DB-RUN-ME.py
 ```
 
-### 4. Eksekusi Pipeline ETL Engine (OLTP ➔ DWH)
-Setelah database `grabmart_now` terisi data transaksi masif, jalankan pipeline ETL untuk mentransformasikan data ke Star Schema DWH `grabmart_now_dwh`:
-```powershell
-# Jalankan langsung dari root repositori:
-python DBMS/dwh/DWH-RUN-ME.py
+### 4. Eksekusi Pipeline ETL Engine (Clean vs Data Swamp)
 
-# Atau jika berada di dalam folder DBMS/dwh:
-cd DBMS/dwh
-python DWH-RUN-ME.py
+Proyek ini menyediakan dua engine ETL terpisah untuk tujuan studi komparatif integritas data:
+
+#### A. ETL Clean Warehouse (`grabmart_now_dwh`) — Mode Standar / Bersih
+Menerapkan penyaringan ketat (*strict filtering* hanya pesanan `delivered`), eliminasi *ghost revenue*, dan integritas data bebas nilai NULL:
+```powershell
+# Jalankan pipeline ETL Clean dari root direktori:
+python DBMS/dwh/clean/DWH-RUN-ME.py
+```
+
+#### B. ETL Data Swamp Simulator (`grabmart_now_dwh_swamp`) — Mode Komparasi Eksperimental
+Mensimulasikan kegagalan data engineering bila filtering longgar (*weak filtering*), menyerap 25.000 pesanan batal, mengakui Rp 6,1 Miliar *ghost revenue*, dan membiarkan polusi durasi NULL (Auto-DDL disertakan):
+```powershell
+# Jalankan pipeline ETL Swamp dari root direktori:
+python DBMS/dwh/swamp/DWH-RUN-ME.py
 ```
 
 > [!NOTE]

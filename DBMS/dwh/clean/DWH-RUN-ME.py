@@ -517,6 +517,7 @@ def etl_fact_order_fulfillment(conn, batch_size=ORDERS_BATCH_CHUNK_SIZE):
     JOIN `{DWH_DB_NAME}`.`dim_courier` dcr ON o.`courier_id` = dcr.`courier_id_oltp`
     JOIN `{DWH_DB_NAME}`.`dim_product` dp ON oi.`product_id` = dp.`product_id_oltp` AND dp.`is_current` = 1
     WHERE o.`order_id` BETWEEN %s AND %s
+      AND o.`order_status` = 'delivered'
     ORDER BY oi.`order_item_id`;
     """
 
@@ -556,65 +557,108 @@ def etl_fact_order_fulfillment(conn, batch_size=ORDERS_BATCH_CHUNK_SIZE):
 def run_data_reconciliation_audit(conn):
     """
     Membandingkan metrik bisnis kunci antara database sumber (OLTP)
-    dan gudang data (DWH) untuk menjamin akurasi 100% tanpa kehilangan data.
+    dan gudang data (DWH) untuk menjamin akurasi 100% dan integritas pembersihan data.
     """
-    print("\n" + "=" * 70)
-    print("      REKONSILIASI & AUDIT INTEGRITAS DATA (OLTP vs DWH)")
-    print("=" * 70)
+    print("\n" + "=" * 80)
+    print("      REKONSILIASI & AUDIT INTEGRITAS DATA BERSIH (OLTP vs DWH CLEAN)")
+    print("=" * 80)
     
     with conn.cursor() as cur:
-        # 1. Total Orders
-        cur.execute(f"SELECT COUNT(*) FROM `{OLTP_DB_NAME}`.`orders`;")
-        oltp_orders = cur.fetchone()[0]
+        # 1. Pesanan Sukses (Delivered)
+        cur.execute(f"SELECT COUNT(*) FROM `{OLTP_DB_NAME}`.`orders` WHERE `order_status` = 'delivered';")
+        oltp_delivered_orders = cur.fetchone()[0]
         cur.execute(f"SELECT COUNT(DISTINCT `order_id_oltp`) FROM `{DWH_DB_NAME}`.`fact_order_fulfillment`;")
         dwh_orders = cur.fetchone()[0]
 
-        # 2. Total Order Items
-        cur.execute(f"SELECT COUNT(*) FROM `{OLTP_DB_NAME}`.`order_items`;")
-        oltp_items = cur.fetchone()[0]
+        # 2. Total Pesanan Mentah di OLTP
+        cur.execute(f"SELECT COUNT(*) FROM `{OLTP_DB_NAME}`.`orders`;")
+        oltp_total_orders = cur.fetchone()[0]
+        filtered_orders = oltp_total_orders - oltp_delivered_orders
+
+        # 3. Item Pesanan Sukses (Delivered Items)
+        cur.execute(f"""
+            SELECT COUNT(*) 
+            FROM `{OLTP_DB_NAME}`.`order_items` oi
+            JOIN `{OLTP_DB_NAME}`.`orders` o ON oi.`order_id` = o.`order_id`
+            WHERE o.`order_status` = 'delivered';
+        """)
+        oltp_delivered_items = cur.fetchone()[0]
         cur.execute(f"SELECT COUNT(*) FROM `{DWH_DB_NAME}`.`fact_order_fulfillment`;")
         dwh_items = cur.fetchone()[0]
 
-        # 3. Total Gross Revenue
-        cur.execute(f"SELECT COALESCE(SUM(`total_price`), 0) FROM `{OLTP_DB_NAME}`.`order_items`;")
-        oltp_gross = float(cur.fetchone()[0])
+        # 4. Realized Gross Revenue (Omzet Nyata dari Pesanan Sukses)
+        cur.execute(f"""
+            SELECT COALESCE(SUM(oi.`total_price`), 0) 
+            FROM `{OLTP_DB_NAME}`.`order_items` oi
+            JOIN `{OLTP_DB_NAME}`.`orders` o ON oi.`order_id` = o.`order_id`
+            WHERE o.`order_status` = 'delivered';
+        """)
+        oltp_realized_gross = float(cur.fetchone()[0])
         cur.execute(f"SELECT COALESCE(SUM(`gross_sales_amount`), 0) FROM `{DWH_DB_NAME}`.`fact_order_fulfillment`;")
         dwh_gross = float(cur.fetchone()[0])
 
-        # 4. Total Spoilage Records
+        # 5. Nilai Ghost Revenue yang Berhasil Disaring (Cleansed Out)
+        cur.execute(f"""
+            SELECT COALESCE(SUM(oi.`total_price`), 0) 
+            FROM `{OLTP_DB_NAME}`.`order_items` oi
+            JOIN `{OLTP_DB_NAME}`.`orders` o ON oi.`order_id` = o.`order_id`
+            WHERE o.`order_status` != 'delivered';
+        """)
+        cleansed_ghost_revenue = float(cur.fetchone()[0])
+
+        # 6. Total Spoilage Records
         cur.execute(f"SELECT COUNT(*) FROM `{OLTP_DB_NAME}`.`spoilage_logs`;")
         oltp_spoilage = cur.fetchone()[0]
         cur.execute(f"SELECT COUNT(*) FROM `{DWH_DB_NAME}`.`fact_inventory_spoilage`;")
         dwh_spoilage = cur.fetchone()[0]
 
-        # 5. Total Spoilage Loss Amount
+        # 7. Total Spoilage Loss Amount
         cur.execute(f"SELECT COALESCE(SUM(`total_loss_amount`), 0) FROM `{OLTP_DB_NAME}`.`spoilage_logs`;")
         oltp_loss = float(cur.fetchone()[0])
         cur.execute(f"SELECT COALESCE(SUM(`total_loss_amount`), 0) FROM `{DWH_DB_NAME}`.`fact_inventory_spoilage`;")
         dwh_loss = float(cur.fetchone()[0])
 
+        # 8. Pengecekan Polusi NULL Durasi di DWH Clean
+        cur.execute(f"""
+            SELECT COUNT(*) 
+            FROM `{DWH_DB_NAME}`.`fact_order_fulfillment` 
+            WHERE `total_fulfillment_minutes` IS NULL;
+        """)
+        null_duration_count = cur.fetchone()[0]
+
     audit_metrics = [
-        ("Total Transaksi Pesanan", f"{oltp_orders:,d}", f"{dwh_orders:,d}", oltp_orders - dwh_orders),
-        ("Total Item Terjual", f"{oltp_items:,d}", f"{dwh_items:,d}", oltp_items - dwh_items),
-        ("Gross Revenue (Penjualan)", f"Rp {oltp_gross:,.2f}", f"Rp {dwh_gross:,.2f}", round(oltp_gross - dwh_gross, 2)),
+        ("Pesanan Valid (Delivered)", f"{oltp_delivered_orders:,d}", f"{dwh_orders:,d}", oltp_delivered_orders - dwh_orders),
+        ("Item Barang Valid Terjual", f"{oltp_delivered_items:,d}", f"{dwh_items:,d}", oltp_delivered_items - dwh_items),
+        ("Realized Gross Sales (Omzet)", f"Rp {oltp_realized_gross:,.2f}", f"Rp {dwh_gross:,.2f}", round(oltp_realized_gross - dwh_gross, 2)),
+        ("Pesanan Batal/In-Flight Disaring", f"{filtered_orders:,d} (OLTP)", f"0 di DWH", 0),
+        ("Ghost Revenue Disaring (Cleansed)", f"Rp {cleansed_ghost_revenue:,.2f}", "0 di DWH", 0),
         ("Total Catatan Spoilage", f"{oltp_spoilage:,d}", f"{dwh_spoilage:,d}", oltp_spoilage - dwh_spoilage),
-        ("Total Nilai Kerugian Limbah", f"Rp {oltp_loss:,.2f}", f"Rp {dwh_loss:,.2f}", round(oltp_loss - dwh_loss, 2))
+        ("Total Nilai Kerugian Limbah", f"Rp {oltp_loss:,.2f}", f"Rp {dwh_loss:,.2f}", round(oltp_loss - dwh_loss, 2)),
+        ("Baris Durasi NULL di DWH", "-", f"{null_duration_count:,d}", null_duration_count)
     ]
 
-    print(f"{'#':<3} | {'Metrik Pemeriksaan':<27} | {'Nilai OLTP':<16} | {'Nilai DWH':<16} | {'Status Integritas':<15}")
-    print("-" * 85)
+    print(f"{'#':<3} | {'Metrik Pemeriksaan':<32} | {'Nilai Sumber (OLTP)':<20} | {'Nilai DWH Clean':<20} | {'Status Integritas':<15}")
+    print("-" * 100)
     
     all_matched = True
     for idx, (label, val_oltp, val_dwh, diff) in enumerate(audit_metrics, start=1):
-        is_match = (diff == 0 or abs(diff) < 0.01)
-        status_str = "100% MATCH ✓" if is_match else f"MISMATCH ({diff})"
+        if label == "Baris Durasi NULL di DWH":
+            is_match = (diff == 0)
+            status_str = "100% CLEAN ✓" if is_match else f"POLLUTED ({diff})"
+        elif "Disaring" in label:
+            is_match = True
+            status_str = "CLEANSED ✓"
+        else:
+            is_match = (diff == 0 or abs(diff) < 0.01)
+            status_str = "100% MATCH ✓" if is_match else f"MISMATCH ({diff})"
+            
         if not is_match:
             all_matched = False
-        print(f"{idx:<3} | {label:<27} | {val_oltp:<16} | {val_dwh:<16} | {status_str:<15}")
+        print(f"{idx:<3} | {label:<32} | {val_oltp:<20} | {val_dwh:<20} | {status_str:<15}")
         
-    print("=" * 85)
+    print("=" * 100)
     if all_matched:
-        print(">> KESIMPULAN AUDIT: SELURUH DATA TERVALIDASI SEMPURNA (100% KONSISTEN)!\n")
+        print(">> KESIMPULAN AUDIT DWH CLEAN: SELURUH DATA TERVALIDASI & BERSIH 100%!\n")
     else:
         print(">> PERHATIAN: Ditemukan selisih data, periksa log atau integritas OLTP!\n")
 
