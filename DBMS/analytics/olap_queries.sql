@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- 📊 KATALOG KUERI ANALITIS (OLAP) - GRABMART NOW DATA WAREHOUSE
 -- Mata Kuliah : Pangkalan Data (Kelas B) • Semester 3 • Universitas Udayana
--- Database    : grabmart_now_dwh (Star Schema / Fact Constellation)
+-- Database    : grabmart_now_dwh_cleansed (Star Schema / Fact Constellation)
 -- Skala Data  : ~1.037.000+ Baris Data (2020 - 2025)
 -- ==============================================================================
 -- Berkas ini memuat 7 kueri analitis tingkat lanjut (Window Functions, CTE,
@@ -9,7 +9,7 @@
 -- terkait Quick Commerce, Kepatuhan Rantai Dingin (Cold Chain), dan Logistik.
 -- ==============================================================================
 
-USE grabmart_now_dwh;
+USE grabmart_now_dwh_cleansed;
 
 -- ==============================================================================
 -- 📈 KUERI 1: ANALISIS TREN FINANSIAL & PERTUMBUHAN OMZET YEAR-OVER-YEAR (YoY)
